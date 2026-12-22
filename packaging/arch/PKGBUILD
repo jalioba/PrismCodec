@@ -19,7 +19,7 @@ optdepends=(
 )
 options=(!debug)
 source=("$pkgname::git+$url.git#tag=v$pkgver")
-sha256sums=('SKIP')
+sha256sums=('487e83c13442f73cdedeed5e4d26e519ebd901385b47f54a15749729e54fbec2')
 
 # Явная цель: путь к бинарнику не зависит от настроек cargo у пользователя.
 _target() {

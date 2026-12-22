@@ -1,0 +1,31 @@
+pkgbase = prismcodec
+	pkgdesc = Video player and photo viewer based on libmpv, GTK4 and libadwaita
+	pkgver = 1.0.0
+	pkgrel = 1
+	url = https://github.com/jalioba/PrismCodec
+	arch = x86_64
+	license = Apache-2.0
+	makedepends = cargo
+	makedepends = git
+	depends = bubblewrap
+	depends = fontconfig
+	depends = glib2
+	depends = glibc
+	depends = glycin
+	depends = graphene
+	depends = gtk4
+	depends = hicolor-icon-theme
+	depends = libadwaita
+	depends = libgcc
+	depends = libglvnd
+	depends = libseccomp
+	depends = mpv
+	depends = pango
+	optdepends = imagemagick: open camera RAW, PSD, XCF and other rare formats
+	optdepends = libraw: decode camera RAW through ImageMagick
+	optdepends = libheif: open HEIC and AVIF photos
+	options = !debug
+	source = prismcodec::git+https://github.com/jalioba/PrismCodec.git#tag=v1.0.0
+	sha256sums = 487e83c13442f73cdedeed5e4d26e519ebd901385b47f54a15749729e54fbec2
+
+pkgname = prismcodec
