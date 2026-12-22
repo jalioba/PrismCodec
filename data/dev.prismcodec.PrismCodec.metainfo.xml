@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.prismcodec.PrismCodec</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>PrismCodec</name>
+  <summary>Play video and view photos</summary>
+  <summary xml:lang="ru">Просмотр видео и фото</summary>
+  <description>
+    <p>Video player and photo viewer based on libmpv, GTK4 and libadwaita.</p>
+    <p xml:lang="ru">Видеоплеер и просмотрщик фото на libmpv, GTK4 и libadwaita.</p>
+  </description>
+  <launchable type="desktop-id">dev.prismcodec.PrismCodec.desktop</launchable>
+  <url type="homepage">https://github.com/jalioba/PrismCodec</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-22"/>
+  </releases>
+</component>

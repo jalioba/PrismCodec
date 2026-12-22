@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=PrismCodec
+GenericName=Media Player
+GenericName[ru]=Медиаплеер
+Comment=Play video and view photos
+Comment[ru]=Просмотр видео и фото
+Exec=prismcodec %f
+Icon=dev.prismcodec.PrismCodec
+Terminal=false
+StartupNotify=true
+Categories=AudioVideo;Video;Player;Graphics;Viewer;GTK;
+Keywords=video;photo;image;player;viewer;видео;фото;плеер;
+MimeType=video/mp4;video/x-matroska;video/webm;video/vnd.avi;video/x-msvideo;video/quicktime;video/mpeg;video/mp2t;video/x-flv;video/x-ms-wmv;video/ogg;video/3gpp;video/x-m4v;image/jpeg;image/png;image/gif;image/apng;image/webp;image/avif;image/heif;image/heic;image/jxl;image/svg+xml;image/tiff;image/bmp;image/x-tga;image/vnd.microsoft.icon;image/x-exr;image/qoi;image/jp2;image/x-portable-pixmap;image/vnd.adobe.photoshop;image/x-xcf;image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-nikon-nef;image/x-sony-arw;image/x-fuji-raf;image/x-olympus-orf;image/x-panasonic-rw2;image/x-pentax-pef;

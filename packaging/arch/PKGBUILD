@@ -1,0 +1,55 @@
+# Maintainer: jalioba
+
+pkgname=prismcodec
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Video player and photo viewer based on libmpv, GTK4 and libadwaita'
+arch=('x86_64')
+url='https://github.com/jalioba/PrismCodec'
+license=('Apache-2.0')
+depends=(
+  bubblewrap fontconfig glib2 glibc glycin graphene gtk4
+  hicolor-icon-theme libadwaita libgcc libglvnd libseccomp mpv pango
+)
+makedepends=(cargo git)
+optdepends=(
+  'imagemagick: open camera RAW, PSD, XCF and other rare formats'
+  'libraw: decode camera RAW through ImageMagick'
+  'libheif: open HEIC and AVIF photos'
+)
+options=(!debug)
+source=("$pkgname::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+# Явная цель: путь к бинарнику не зависит от настроек cargo у пользователя.
+_target() {
+  RUSTUP_TOOLCHAIN=stable rustc -vV | sed -n 's/^host: //p'
+}
+
+prepare() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(_target)"
+}
+
+build() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --frozen --release --target "$(_target)"
+}
+
+check() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo test --frozen --release --target "$(_target)"
+}
+
+package() {
+  cd "$pkgname"
+  local id=dev.prismcodec.PrismCodec
+  install -Dm755 "target/$(_target)/release/prismcodec" "$pkgdir/usr/bin/prismcodec"
+  install -Dm644 "data/$id.desktop" "$pkgdir/usr/share/applications/$id.desktop"
+  install -Dm644 "data/$id.metainfo.xml" "$pkgdir/usr/share/metainfo/$id.metainfo.xml"
+  install -Dm644 LOGO.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/$id.png"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
