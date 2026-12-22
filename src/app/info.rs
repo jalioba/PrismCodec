@@ -1,5 +1,6 @@
 //! Панель информации о файле поверх видео.
 
+use crate::i18n::{tr, trf};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -16,46 +17,48 @@ fn format(values: &HashMap<String, String>) -> String {
     let number = |name: &str| get(name).and_then(|v| v.parse::<f64>().ok());
     let mut lines = Vec::new();
     if let Some(format) = get("file-format") {
-        lines.push(format!("Контейнер: {format}"));
+        lines.push(trf!("Контейнер: {format}", "Container: {format}"));
     }
     if let Some(codec) = get("video-codec") {
-        lines.push(format!("Видео: {codec}"));
+        lines.push(trf!("Видео: {codec}", "Video: {codec}"));
     }
     let mut picture = Vec::new();
     if let (Some(w), Some(h)) = (get("video-params/w"), get("video-params/h")) {
         picture.push(format!("{w}×{h}"));
     }
     if let Some(fps) = number("container-fps") {
-        picture.push(format!("{:.3} кадр/с", fps));
+        picture.push(trf!("{:.3} кадр/с", "{:.3} fps", fps));
     }
     if let Some(bitrate) = number("video-bitrate") {
-        picture.push(format!("{:.1} Мбит/с", bitrate / 1e6));
+        picture.push(trf!("{:.1} Мбит/с", "{:.1} Mbit/s", bitrate / 1e6));
     }
     if !picture.is_empty() {
         lines.push(picture.join(", "));
     }
     if get("video-codec").is_some() {
         let hwdec = get("hwdec-current").filter(|v| *v != "no");
-        lines.push(format!(
+        lines.push(trf!(
             "Аппаратное декодирование: {}",
-            hwdec.unwrap_or("нет")
+            "Hardware decoding: {}",
+            hwdec.unwrap_or(tr("нет", "none"))
         ));
-        lines.push(format!(
+        lines.push(trf!(
             "Пропущено кадров: {} (декодер: {})",
+            "Dropped frames: {} (decoder: {})",
             get("frame-drop-count").unwrap_or("0"),
             get("decoder-frame-drop-count").unwrap_or("0")
         ));
     }
     if let Some(codec) = get("audio-codec-name") {
-        let mut sound = vec![format!("Звук: {codec}")];
+        let mut sound = vec![trf!("Звук: {codec}", "Audio: {codec}")];
         if let Some(channels) = get("audio-params/channel-count") {
-            sound.push(format!("каналов: {channels}"));
+            sound.push(trf!("каналов: {channels}", "channels: {channels}"));
         }
         if let Some(rate) = number("audio-params/samplerate") {
-            sound.push(format!("{} кГц", rate / 1000.0));
+            sound.push(trf!("{} кГц", "{} kHz", rate / 1000.0));
         }
         if let Some(bitrate) = number("audio-bitrate") {
-            sound.push(format!("{:.0} кбит/с", bitrate / 1e3));
+            sound.push(trf!("{:.0} кбит/с", "{:.0} kbit/s", bitrate / 1e3));
         }
         lines.push(sound.join(", "));
     }

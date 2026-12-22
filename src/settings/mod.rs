@@ -2,6 +2,7 @@
 //!
 //! Здесь нет GTK-виджетов и самого mpv, поэтому всё проверяется тестами.
 
+use crate::i18n::tr;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -9,62 +10,77 @@ use serde::{Deserialize, Serialize};
 
 mod store;
 
-pub use store::Store;
+pub use store::{Store, settings_path};
 
-/// Пара «подпись в окне, значение опции mpv».
-pub type Choices = &'static [(&'static str, &'static str)];
+/// «Подпись по-русски, по-английски, значение».
+pub type Choices = &'static [(&'static str, &'static str, &'static str)];
+
+/// Названия языков не переводятся: свой язык должен быть виден из любого.
+pub const LANGUAGES: Choices = &[
+    ("Как в системе", "Same as system", "auto"),
+    ("Русский", "Русский", "ru"),
+    ("English", "English", "en"),
+];
 
 pub const HWDEC: Choices = &[
-    ("Автоматически", "auto-safe"),
-    ("VA-API", "vaapi"),
-    ("VA-API с копированием", "vaapi-copy"),
-    ("Выключено (процессор)", "no"),
+    ("Автоматически", "Automatic", "auto-safe"),
+    ("VA-API", "VA-API", "vaapi"),
+    ("VA-API с копированием", "VA-API (copy-back)", "vaapi-copy"),
+    ("Выключено (процессор)", "Off (CPU)", "no"),
 ];
-pub const DEINTERLACE: Choices = &[("Выключен", "no"), ("Включён", "yes"), ("Авто", "auto")];
+pub const DEINTERLACE: Choices = &[
+    ("Выключен", "Off", "no"),
+    ("Включён", "On", "yes"),
+    ("Авто", "Auto", "auto"),
+];
 pub const SCALERS: Choices = &[
-    ("Lanczos", "lanczos"),
-    ("Билинейный (быстрый)", "bilinear"),
-    ("Spline36", "spline36"),
-    ("Mitchell", "mitchell"),
-    ("EWA Lanczos (резкий, тяжёлый)", "ewa_lanczossharp"),
+    ("Lanczos", "Lanczos", "lanczos"),
+    ("Билинейный (быстрый)", "Bilinear (fast)", "bilinear"),
+    ("Spline36", "Spline36", "spline36"),
+    ("Mitchell", "Mitchell", "mitchell"),
+    (
+        "EWA Lanczos (резкий, тяжёлый)",
+        "EWA Lanczos (sharp, heavy)",
+        "ewa_lanczossharp",
+    ),
 ];
 pub const DOWNSCALERS: Choices = &[
-    ("Hermite", "hermite"),
-    ("Билинейный (быстрый)", "bilinear"),
-    ("Mitchell", "mitchell"),
-    ("Lanczos", "lanczos"),
+    ("Hermite", "Hermite", "hermite"),
+    ("Билинейный (быстрый)", "Bilinear (fast)", "bilinear"),
+    ("Mitchell", "Mitchell", "mitchell"),
+    ("Lanczos", "Lanczos", "lanczos"),
 ];
 pub const TONE_MAPPING: Choices = &[
-    ("Авто", "auto"),
-    ("BT.2390", "bt.2390"),
-    ("Mobius", "mobius"),
-    ("Hable", "hable"),
-    ("Reinhard", "reinhard"),
-    ("Linear", "linear"),
-    ("Обрезка", "clip"),
+    ("Авто", "Auto", "auto"),
+    ("BT.2390", "BT.2390", "bt.2390"),
+    ("Mobius", "Mobius", "mobius"),
+    ("Hable", "Hable", "hable"),
+    ("Reinhard", "Reinhard", "reinhard"),
+    ("Linear", "Linear", "linear"),
+    ("Обрезка", "Clip", "clip"),
 ];
 pub const ASPECT: Choices = &[
-    ("Как в файле", "-2"),
-    ("16:9", "16:9"),
-    ("4:3", "4:3"),
-    ("2.35:1", "2.35:1"),
+    ("Как в файле", "From file", "-2"),
+    ("16:9", "16:9", "16:9"),
+    ("4:3", "4:3", "4:3"),
+    ("2.35:1", "2.35:1", "2.35:1"),
 ];
 pub const CHANNELS: Choices = &[
-    ("Автоматически", "auto-safe"),
-    ("Стерео", "stereo"),
-    ("5.1", "5.1"),
-    ("7.1", "7.1"),
+    ("Автоматически", "Automatic", "auto-safe"),
+    ("Стерео", "Stereo", "stereo"),
+    ("5.1", "5.1", "5.1"),
+    ("7.1", "7.1", "7.1"),
 ];
 pub const ASS_OVERRIDE: Choices = &[
-    ("Только масштаб", "scale"),
-    ("Не менять", "no"),
-    ("Заменить своим", "force"),
+    ("Только масштаб", "Scale only", "scale"),
+    ("Не менять", "Keep", "no"),
+    ("Заменить своим", "Replace with mine", "force"),
 ];
 pub const CODEPAGES: Choices = &[
-    ("Авто", "auto"),
-    ("Windows-1251", "cp1251"),
-    ("KOI8-R", "koi8-r"),
-    ("UTF-8", "utf-8"),
+    ("Авто", "Auto", "auto"),
+    ("Windows-1251", "Windows-1251", "cp1251"),
+    ("KOI8-R", "KOI8-R", "koi8-r"),
+    ("UTF-8", "UTF-8", "utf-8"),
 ];
 
 /// Частоты полос эквалайзера, Гц.
@@ -75,6 +91,9 @@ const SPDIF: &str = "ac3,eac3,dts,dts-hd,truehd";
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Settings {
+    /// Язык интерфейса: «auto», «ru» или «en». В mpv не передаётся.
+    pub language: String,
+
     pub hwdec: String,
     pub threads: u32,
     pub deinterlace: String,
@@ -115,6 +134,7 @@ impl Default for Settings {
     fn default() -> Self {
         let text = str::to_owned;
         Self {
+            language: text("auto"),
             hwdec: text("auto-safe"),
             threads: 0,
             deinterlace: text("no"),
@@ -153,10 +173,11 @@ impl Settings {
     fn sanitize(&mut self) {
         let default = Self::default();
         let choice = |value: &mut String, choices: Choices, fallback: &str| {
-            if !choices.iter().any(|(_, known)| known == value) {
+            if !choices.iter().any(|(_, _, known)| known == value) {
                 *value = fallback.to_owned();
             }
         };
+        choice(&mut self.language, LANGUAGES, "auto");
         choice(&mut self.hwdec, HWDEC, &default.hwdec);
         choice(&mut self.deinterlace, DEINTERLACE, &default.deinterlace);
         choice(&mut self.scale, SCALERS, &default.scale);
@@ -305,6 +326,18 @@ pub fn changed(
         .collect()
 }
 
+/// Только язык и без побочных действий: нужен до запуска GTK.
+pub fn saved_language(path: &Path) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    match toml::from_str::<Settings>(&text) {
+        Ok(mut settings) => {
+            settings.sanitize();
+            settings.language
+        }
+        Err(_) => "auto".to_owned(),
+    }
+}
+
 /// Читает настройки. Испорченный файл откладывается в `.bak`, а не теряется.
 /// Второе значение — предупреждение для пользователя.
 pub fn load(path: &Path) -> (Settings, Option<String>) {
@@ -326,7 +359,13 @@ pub fn load(path: &Path) -> (Settings, Option<String>) {
             let _ = std::fs::rename(path, path.with_extension("toml.bak"));
             (
                 Settings::default(),
-                Some("Файл настроек повреждён, копия в settings.toml.bak".to_owned()),
+                Some(
+                    tr(
+                        "Файл настроек повреждён, копия в settings.toml.bak",
+                        "The settings file is corrupt, a copy is in settings.toml.bak",
+                    )
+                    .to_owned(),
+                ),
             )
         }
     }

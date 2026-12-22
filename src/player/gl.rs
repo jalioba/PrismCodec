@@ -1,5 +1,6 @@
 //! Связка `GtkGLArea` и render API mpv.
 
+use crate::i18n::tr;
 use std::cell::RefCell;
 use std::ffi::{CString, c_char, c_void};
 use std::rc::Rc;
@@ -54,7 +55,10 @@ pub fn connect(player: &Player) {
     let egl = match Egl::load() {
         Ok(egl) => egl,
         Err(error) => {
-            eprintln!("PrismCodec: EGL недоступен: {error:#}");
+            eprintln!(
+                "PrismCodec: {}: {error:#}",
+                tr("EGL недоступен", "EGL is unavailable")
+            );
             return;
         }
     };
@@ -76,7 +80,10 @@ pub fn connect(player: &Player) {
         move |area| {
             area.make_current();
             if let Some(error) = area.error() {
-                eprintln!("PrismCodec: нет OpenGL-контекста: {error}");
+                eprintln!(
+                    "PrismCodec: {}: {error}",
+                    tr("нет OpenGL-контекста", "no OpenGL context")
+                );
                 return;
             }
             match create_context(area, mpv, egl) {
@@ -147,7 +154,10 @@ fn create_context(
         .downcast::<WaylandDisplay>()
         .ok()
         .and_then(|display| display.wl_display_raw())
-        .context("PrismCodec работает только под Wayland")?;
+        .context(tr(
+            "PrismCodec работает только под Wayland",
+            "PrismCodec works only under Wayland",
+        ))?;
     params.push(RenderParam::WaylandDisplay(display.as_ptr()));
 
     let context = mpv

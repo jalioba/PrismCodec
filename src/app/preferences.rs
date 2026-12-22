@@ -1,5 +1,6 @@
 //! Окно настроек: страницы поверх модели из `crate::settings`.
 
+use crate::i18n::{tr, trf};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -27,7 +28,11 @@ impl Ctx {
         if self.store.overridden.contains(option) {
             let row = row.upcast_ref::<adw::PreferencesRow>();
             row.set_sensitive(false);
-            row.set_title(&format!("{} (задано в mpv.conf)", row.title()));
+            row.set_title(&trf!(
+                "{} (задано в mpv.conf)",
+                "{} (set in mpv.conf)",
+                row.title()
+            ));
         }
     }
 
@@ -117,7 +122,7 @@ impl Ctx {
     fn delay(&self, title: &str, option: &'static str, has_video: bool) -> adw::SpinRow {
         let row = adw::SpinRow::with_range(-60.0, 60.0, 0.1);
         row.set_title(title);
-        row.set_subtitle("Только для текущего файла");
+        row.set_subtitle(tr("Только для текущего файла", "Current file only"));
         row.set_digits(1);
         let current = self.player.property(option).and_then(|v| v.parse().ok());
         row.set_value(current.unwrap_or(0.0));
@@ -134,7 +139,7 @@ impl Ctx {
 fn owned(choices: Choices) -> Vec<(String, String)> {
     choices
         .iter()
-        .map(|&(label, value)| (label.to_owned(), value.to_owned()))
+        .map(|&(ru, en, value)| (tr(ru, en).to_owned(), value.to_owned()))
         .collect()
 }
 
@@ -159,8 +164,16 @@ fn page(title: &str, icon: &str, groups: &[adw::PreferencesGroup]) -> adw::Prefe
 }
 
 fn general(ctx: &Ctx, s: &Settings) -> adw::PreferencesPage {
+    let language = ctx.choice(
+        "Язык / Language",
+        "",
+        &owned(settings::LANGUAGES),
+        &s.language,
+        |s, v| s.language = v,
+    );
+    language.set_subtitle(tr("Применится после перезапуска", "Applies after restart"));
     let remember = adw::SwitchRow::builder()
-        .title("Продолжать с места остановки")
+        .title(tr("Продолжать с места остановки", "Resume playback"))
         .active(s.remember_position)
         .build();
     remember.connect_active_notify({
@@ -172,49 +185,58 @@ fn general(ctx: &Ctx, s: &Settings) -> adw::PreferencesPage {
     });
     ctx.lock(&remember, "resume-playback");
     let next = ctx.switch(
-        "Включать следующий файл по окончании",
+        tr(
+            "Включать следующий файл по окончании",
+            "Play the next file when one ends",
+        ),
         "",
         s.play_next,
         |s, v| s.play_next = v,
     );
     page(
-        "Общие",
+        tr("Общие", "General"),
         "preferences-system-symbolic",
-        &[group(
-            "Воспроизведение",
-            &[remember.upcast_ref(), next.upcast_ref()],
-        )],
+        &[
+            group(tr("Интерфейс", "Interface"), &[language.upcast_ref()]),
+            group(
+                tr("Воспроизведение", "Playback"),
+                &[remember.upcast_ref(), next.upcast_ref()],
+            ),
+        ],
     )
 }
 
 fn decoding(ctx: &Ctx, s: &Settings) -> adw::PreferencesPage {
     let hwdec = ctx.choice(
-        "Аппаратное декодирование",
+        tr("Аппаратное декодирование", "Hardware decoding"),
         "hwdec",
         &owned(settings::HWDEC),
         &s.hwdec,
         |s, v| s.hwdec = v,
     );
     let threads = ctx.number(
-        "Потоки процессора (0 — авто)",
+        tr("Потоки процессора (0 — авто)", "CPU threads (0 for auto)"),
         "vd-lavc-threads",
         (0.0, 64.0, 1.0),
         f64::from(s.threads),
         |s, v| s.threads = v as u32,
     );
-    threads.set_subtitle("Действует со следующего файла");
+    threads.set_subtitle(tr(
+        "Действует со следующего файла",
+        "Applies from the next file",
+    ));
     let deinterlace = ctx.choice(
-        "Деинтерлейс",
+        tr("Деинтерлейс", "Deinterlace"),
         "deinterlace",
         &owned(settings::DEINTERLACE),
         &s.deinterlace,
         |s, v| s.deinterlace = v,
     );
     page(
-        "Декодирование",
+        tr("Декодирование", "Decoding"),
         "application-x-firmware-symbolic",
         &[group(
-            "Декодер",
+            tr("Декодер", "Decoder"),
             &[
                 hwdec.upcast_ref(),
                 threads.upcast_ref(),
@@ -226,50 +248,53 @@ fn decoding(ctx: &Ctx, s: &Settings) -> adw::PreferencesPage {
 
 fn video(ctx: &Ctx, s: &Settings) -> adw::PreferencesPage {
     let scale = ctx.choice(
-        "Увеличение",
+        tr("Увеличение", "Upscaling"),
         "scale",
         &owned(settings::SCALERS),
         &s.scale,
         |s, v| s.scale = v,
     );
     let cscale = ctx.choice(
-        "Увеличение цветности",
+        tr("Увеличение цветности", "Chroma upscaling"),
         "cscale",
         &owned(settings::SCALERS),
         &s.cscale,
         |s, v| s.cscale = v,
     );
     let dscale = ctx.choice(
-        "Уменьшение",
+        tr("Уменьшение", "Downscaling"),
         "dscale",
         &owned(settings::DOWNSCALERS),
         &s.dscale,
         |s, v| s.dscale = v,
     );
     let deband = ctx.switch(
-        "Убирать полосы на градиентах (deband)",
+        tr(
+            "Убирать полосы на градиентах (deband)",
+            "Remove banding in gradients (deband)",
+        ),
         "deband",
         s.deband,
         |s, v| s.deband = v,
     );
     // Замер на 4K60: один deband теряет кадры, масштабаторы по отдельности нет.
-    deband.set_subtitle("На 4K60 пропускает кадры");
+    deband.set_subtitle(tr("На 4K60 пропускает кадры", "Drops frames at 4K60"));
     let tone = ctx.choice(
-        "Тонмаппинг HDR",
+        tr("Тонмаппинг HDR", "HDR tone mapping"),
         "tone-mapping",
         &owned(settings::TONE_MAPPING),
         &s.tone_mapping,
         |s, v| s.tone_mapping = v,
     );
     let aspect = ctx.choice(
-        "Соотношение сторон",
+        tr("Соотношение сторон", "Aspect ratio"),
         "video-aspect-override",
         &owned(settings::ASPECT),
         &s.aspect,
         |s, v| s.aspect = v,
     );
     let panscan = ctx.number(
-        "Обрезать чёрные полосы",
+        tr("Обрезать чёрные полосы", "Crop black bars"),
         "panscan",
         (0.0, 1.0, 0.05),
         s.panscan,
@@ -277,29 +302,39 @@ fn video(ctx: &Ctx, s: &Settings) -> adw::PreferencesPage {
     );
     let range = (-100.0, 100.0, 1.0);
     let brightness = ctx.number(
-        "Яркость",
+        tr("Яркость", "Brightness"),
         "brightness",
         range,
         s.brightness,
         |s, v| s.brightness = v,
     );
-    let contrast = ctx.number("Контраст", "contrast", range, s.contrast, |s, v| {
-        s.contrast = v
-    });
+    let contrast = ctx.number(
+        tr("Контраст", "Contrast"),
+        "contrast",
+        range,
+        s.contrast,
+        |s, v| s.contrast = v,
+    );
     let saturation = ctx.number(
-        "Насыщенность",
+        tr("Насыщенность", "Saturation"),
         "saturation",
         range,
         s.saturation,
         |s, v| s.saturation = v,
     );
-    let gamma = ctx.number("Гамма", "gamma", range, s.gamma, |s, v| s.gamma = v);
+    let gamma = ctx.number(
+        tr("Гамма", "Gamma"),
+        "gamma",
+        range,
+        s.gamma,
+        |s, v| s.gamma = v,
+    );
     page(
-        "Видео",
+        tr("Видео", "Video"),
         "video-display-symbolic",
         &[
             group(
-                "Масштабирование",
+                tr("Масштабирование", "Scaling"),
                 &[
                     scale.upcast_ref(),
                     cscale.upcast_ref(),
@@ -308,11 +343,11 @@ fn video(ctx: &Ctx, s: &Settings) -> adw::PreferencesPage {
                 ],
             ),
             group(
-                "Кадр",
+                tr("Кадр", "Frame"),
                 &[tone.upcast_ref(), aspect.upcast_ref(), panscan.upcast_ref()],
             ),
             group(
-                "Изображение",
+                tr("Изображение", "Picture"),
                 &[
                     brightness.upcast_ref(),
                     contrast.upcast_ref(),
@@ -332,42 +367,53 @@ fn audio(ctx: &Ctx, s: &Settings, has_video: bool) -> adw::PreferencesPage {
         .map(|(name, description)| (description, name))
         .collect();
     if devices.is_empty() {
-        devices.push(("Автоматически".to_owned(), "auto".to_owned()));
+        devices.push((String::new(), "auto".to_owned()));
+    }
+    // Подпись «auto» даёт сам mpv, и она всегда английская.
+    for (label, name) in &mut devices {
+        if name == "auto" {
+            *label = tr("Автоматически", "Automatic").to_owned();
+        }
     }
     let device = ctx.choice(
-        "Устройство вывода",
+        tr("Устройство вывода", "Output device"),
         "audio-device",
         &devices,
         &s.audio_device,
         |s, v| s.audio_device = v,
     );
     let channels = ctx.choice(
-        "Каналы",
+        tr("Каналы", "Channels"),
         "audio-channels",
         &owned(settings::CHANNELS),
         &s.channels,
         |s, v| s.channels = v,
     );
     let passthrough = ctx.switch(
-        "Passthrough на ресивер (AC3, DTS, TrueHD)",
+        tr(
+            "Passthrough на ресивер (AC3, DTS, TrueHD)",
+            "Passthrough to a receiver (AC3, DTS, TrueHD)",
+        ),
         "audio-spdif",
         s.passthrough,
         |s, v| s.passthrough = v,
     );
     let normalize = ctx.switch(
-        "Выравнивать громкость",
+        tr("Выравнивать громкость", "Normalize volume"),
         "af",
         s.normalize,
         |s, v| s.normalize = v,
     );
 
-    let equalizer = adw::ExpanderRow::builder().title("Эквалайзер, дБ").build();
+    let equalizer = adw::ExpanderRow::builder()
+        .title(tr("Эквалайзер, дБ", "Equalizer, dB"))
+        .build();
     let mut bands = Vec::new();
     for (index, hz) in BANDS.into_iter().enumerate() {
         let title = if hz < 1000 {
-            format!("{hz} Гц")
+            trf!("{hz} Гц", "{hz} Hz")
         } else {
-            format!("{} кГц", hz / 1000)
+            trf!("{} кГц", "{} kHz", hz / 1000)
         };
         let row = ctx.number(
             &title,
@@ -379,7 +425,7 @@ fn audio(ctx: &Ctx, s: &Settings, has_video: bool) -> adw::PreferencesPage {
         equalizer.add_row(&row);
         bands.push(row);
     }
-    let reset = gtk::Button::with_label("Сбросить");
+    let reset = gtk::Button::with_label(tr("Сбросить", "Reset"));
     reset.set_valign(gtk::Align::Center);
     reset.connect_clicked(move |_| {
         for band in &bands {
@@ -404,18 +450,25 @@ fn audio(ctx: &Ctx, s: &Settings, has_video: bool) -> adw::PreferencesPage {
     }
 
     let languages = ctx.text(
-        "Предпочитаемые языки (rus,eng)",
+        tr(
+            "Предпочитаемые языки (rus,eng)",
+            "Preferred languages (rus,eng)",
+        ),
         "alang",
         &s.audio_languages,
         |s, v| s.audio_languages = v,
     );
-    let delay = ctx.delay("Задержка звука, с", "audio-delay", has_video);
+    let delay = ctx.delay(
+        tr("Задержка звука, с", "Audio delay, s"),
+        "audio-delay",
+        has_video,
+    );
     page(
-        "Звук",
+        tr("Звук", "Audio"),
         "audio-speakers-symbolic",
         &[
             group(
-                "Вывод",
+                tr("Вывод", "Output"),
                 &[
                     device.upcast_ref(),
                     channels.upcast_ref(),
@@ -423,10 +476,13 @@ fn audio(ctx: &Ctx, s: &Settings, has_video: bool) -> adw::PreferencesPage {
                 ],
             ),
             group(
-                "Обработка",
+                tr("Обработка", "Processing"),
                 &[normalize.upcast_ref(), equalizer.upcast_ref()],
             ),
-            group("Дорожки", &[languages.upcast_ref(), delay.upcast_ref()]),
+            group(
+                tr("Дорожки", "Tracks"),
+                &[languages.upcast_ref(), delay.upcast_ref()],
+            ),
         ],
     )
 }
@@ -453,16 +509,18 @@ fn color_row(ctx: &Ctx, current: &str) -> adw::ActionRow {
             ctx.change(|s| s.sub_color = value);
         }
     });
-    let row = adw::ActionRow::builder().title("Цвет").build();
+    let row = adw::ActionRow::builder().title(tr("Цвет", "Color")).build();
     row.add_suffix(&button);
     ctx.lock(&row, "sub-color");
     row
 }
 
 fn subtitles(ctx: &Ctx, s: &Settings, has_video: bool) -> adw::PreferencesPage {
-    let font = ctx.text("Шрифт", "sub-font", &s.sub_font, |s, v| s.sub_font = v);
+    let font = ctx.text(tr("Шрифт", "Font"), "sub-font", &s.sub_font, |s, v| {
+        s.sub_font = v
+    });
     let size = ctx.number(
-        "Размер",
+        tr("Размер", "Size"),
         "sub-font-size",
         (10.0, 120.0, 1.0),
         s.sub_size,
@@ -470,35 +528,45 @@ fn subtitles(ctx: &Ctx, s: &Settings, has_video: bool) -> adw::PreferencesPage {
     );
     let color = color_row(ctx, &s.sub_color);
     let position = ctx.number(
-        "Положение по вертикали (100 — внизу)",
+        tr(
+            "Положение по вертикали (100 — внизу)",
+            "Vertical position (100 is bottom)",
+        ),
         "sub-pos",
         (0.0, 150.0, 1.0),
         s.sub_position,
         |s, v| s.sub_position = v,
     );
     let ass = ctx.choice(
-        "Оформление ASS-субтитров",
+        tr("Оформление ASS-субтитров", "ASS subtitle styling"),
         "sub-ass-override",
         &owned(settings::ASS_OVERRIDE),
         &s.sub_ass_override,
         |s, v| s.sub_ass_override = v,
     );
     let languages = ctx.text(
-        "Предпочитаемые языки (rus,eng)",
+        tr(
+            "Предпочитаемые языки (rus,eng)",
+            "Preferred languages (rus,eng)",
+        ),
         "slang",
         &s.sub_languages,
         |s, v| s.sub_languages = v,
     );
     let codepage = ctx.choice(
-        "Кодировка внешних субтитров",
+        tr("Кодировка внешних субтитров", "External subtitle encoding"),
         "sub-codepage",
         &owned(settings::CODEPAGES),
         &s.sub_codepage,
         |s, v| s.sub_codepage = v,
     );
-    let delay = ctx.delay("Задержка субтитров, с", "sub-delay", has_video);
+    let delay = ctx.delay(
+        tr("Задержка субтитров, с", "Subtitle delay, s"),
+        "sub-delay",
+        has_video,
+    );
     let style = group(
-        "Оформление",
+        tr("Оформление", "Style"),
         &[
             font.upcast_ref(),
             size.upcast_ref(),
@@ -507,16 +575,17 @@ fn subtitles(ctx: &Ctx, s: &Settings, has_video: bool) -> adw::PreferencesPage {
             ass.upcast_ref(),
         ],
     );
-    style.set_description(Some(
+    style.set_description(Some(tr(
         "У ASS-субтитров своё оформление: шрифт и цвет меняются только с «Заменить своим».",
-    ));
+        "ASS subtitles have their own style: font and color change only with “Replace with mine”.",
+    )));
     page(
-        "Субтитры",
+        tr("Субтитры", "Subtitles"),
         "media-view-subtitles-symbolic",
         &[
             style,
             group(
-                "Дорожки",
+                tr("Дорожки", "Tracks"),
                 &[
                     languages.upcast_ref(),
                     codepage.upcast_ref(),
@@ -566,12 +635,19 @@ fn expert(ctx: &Ctx, dialog: &adw::PreferencesDialog) -> (adw::PreferencesPage, 
             {
                 Ok(()) => {
                     buffer.set_modified(false);
-                    "mpv.conf сохранён, применится после перезапуска".to_owned()
+                    tr(
+                        "mpv.conf сохранён, применится после перезапуска",
+                        "mpv.conf saved, applies after restart",
+                    )
+                    .to_owned()
                 }
                 Err(error) => {
                     // Диалог может уже закрываться, и тост никто не увидит.
                     eprintln!("PrismCodec: не удалось сохранить mpv.conf: {error}");
-                    format!("Не удалось сохранить mpv.conf: {error}")
+                    trf!(
+                        "Не удалось сохранить mpv.conf: {error}",
+                        "Could not save mpv.conf: {error}"
+                    )
                 }
             };
             if let Some(dialog) = dialog.upgrade() {
@@ -580,7 +656,7 @@ fn expert(ctx: &Ctx, dialog: &adw::PreferencesDialog) -> (adw::PreferencesPage, 
         }
     });
 
-    let button = gtk::Button::with_label("Сохранить");
+    let button = gtk::Button::with_label(tr("Сохранить", "Save"));
     button.set_halign(gtk::Align::End);
     button.set_margin_top(8);
     button.add_css_class("suggested-action");
@@ -592,23 +668,30 @@ fn expert(ctx: &Ctx, dialog: &adw::PreferencesDialog) -> (adw::PreferencesPage, 
     if let Some(error) = &broken {
         view.set_editable(false);
         button.set_sensitive(false);
-        buffer.set_text(&format!(
-            "Файл не открыт, изменить его здесь нельзя: {error}"
+        buffer.set_text(&trf!(
+            "Файл не открыт, изменить его здесь нельзя: {error}",
+            "The file could not be read and cannot be edited here: {error}"
         ));
         buffer.set_modified(false);
     }
 
     let group = adw::PreferencesGroup::builder()
         .title("mpv.conf")
-        .description(
+        .description(tr(
             "Любые опции mpv, по одной в строке. Они сильнее настроек из этого окна \
              и применяются после перезапуска.",
-        )
+            "Any mpv options, one per line. They override the settings in this window \
+             and apply after restart.",
+        ))
         .build();
     group.add(&scroll);
     group.add(&button);
     (
-        page("Эксперт", "utilities-terminal-symbolic", &[group]),
+        page(
+            tr("Эксперт", "Expert"),
+            "utilities-terminal-symbolic",
+            &[group],
+        ),
         save,
     )
 }
@@ -620,7 +703,7 @@ pub fn dialog(store: &Rc<Store>, player: &Player, has_video: bool) -> adw::Prefe
     };
     let settings = store.get();
     let dialog = adw::PreferencesDialog::builder()
-        .title("Настройки")
+        .title(tr("Настройки", "Settings"))
         .search_enabled(true)
         .content_width(720)
         .content_height(640)

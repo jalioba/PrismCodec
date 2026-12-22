@@ -1,5 +1,6 @@
 //! Список дорожек из свойств `track-list/N/...`.
 
+use crate::i18n::{tr, trf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrackType {
     Audio,
@@ -38,10 +39,10 @@ pub fn read(wanted: TrackType, property: impl Fn(&str) -> Option<String>) -> Vec
                 .filter(|value| !value.is_empty())
                 .collect();
             if get("external").as_deref() == Some("yes") {
-                details.push("внешняя".to_owned());
+                details.push(tr("внешняя", "external").to_owned());
             }
             let label = if details.is_empty() {
-                format!("Дорожка {id}")
+                trf!("Дорожка {id}", "Track {id}")
             } else {
                 format!("{id}: {}", details.join(" · "))
             };

@@ -25,10 +25,15 @@ pub struct Store {
     pub warning: Option<String>,
 }
 
+/// Файл настроек из окна.
+pub fn settings_path() -> PathBuf {
+    glib::user_config_dir().join("prismcodec/settings.toml")
+}
+
 impl Store {
     pub fn open() -> Rc<Self> {
+        let path = settings_path();
         let config = glib::user_config_dir().join("prismcodec");
-        let path = config.join("settings.toml");
         let conf_path = config.join("mpv.conf");
         let (value, warning) = load(&path);
         let overridden = std::fs::read(&conf_path)

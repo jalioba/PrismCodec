@@ -1,6 +1,7 @@
 //! Запасной декодер для форматов, которых не знает glycin: RAW камер, PSD и
 //! другие. Работает отдельным процессом `magick` внутри песочницы `bwrap`.
 
+use crate::i18n::{tr, trf};
 use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
 use std::os::unix::fs::OpenOptionsExt;
@@ -16,6 +17,8 @@ use crate::media::External;
 /// Жёсткий предел: собственный `-limit time` ImageMagick проверяет не везде.
 const TIMEOUT: Duration = Duration::from_secs(60);
 
+const MAGICK: &str = "/usr/bin/magick";
+
 /// Песочница: чужой файл разбирают большие библиотеки на C, поэтому процессу
 /// не видны ни домашняя папка, ни сеть. Писать можно только во временный
 /// `/tmp`, который исчезает вместе с процессом. Сам файл приходит через stdin.
@@ -29,7 +32,7 @@ const SANDBOX: &[&str] = &[
     "--ro-bind-try", "/etc/fonts", "/etc/fonts",
     "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache",
     "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-    "--", "/usr/bin/magick",
+    "--", MAGICK,
 ];
 
 /// Пределы ImageMagick против повреждённых и вредных файлов.
@@ -90,7 +93,7 @@ fn open(path: &Path) -> Result<File, String> {
         .map_err(|error| error.to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file() {
-        return Err("Это не обычный файл".to_owned());
+        return Err(tr("Это не обычный файл", "Not a regular file").to_owned());
     }
     Ok(file)
 }
@@ -101,6 +104,14 @@ pub async fn decode(
     format: External,
     cancel: gio::Cancellable,
 ) -> Result<gdk::Texture, String> {
+    // ImageMagick в пакете необязателен: без подсказки ошибка bwrap непонятна.
+    if !Path::new(MAGICK).exists() {
+        return Err(tr(
+            "Для этого формата установите пакет imagemagick",
+            "Install the imagemagick package to open this format",
+        )
+        .to_owned());
+    }
     let launcher = gio::SubprocessLauncher::new(
         gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_PIPE,
     );
@@ -108,7 +119,10 @@ pub async fn decode(
     let args = command(format);
     let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
     let process = launcher.spawn(&args).map_err(|error| {
-        format!("Не запустился декодер (нужны bubblewrap и imagemagick): {error}")
+        trf!(
+            "Не запустился декодер (нужны bubblewrap и imagemagick): {error}",
+            "The decoder did not start (bubblewrap and imagemagick are required): {error}"
+        )
     })?;
 
     // Убитый bwrap забирает с собой magick (--die-with-parent) и его /tmp.
@@ -124,25 +138,35 @@ pub async fn decode(
     }
     let Ok(output) = output else {
         process.force_exit();
-        return Err("Декодирование заняло слишком много времени".to_owned());
+        return Err(tr(
+            "Декодирование заняло слишком много времени",
+            "Decoding took too long",
+        )
+        .to_owned());
     };
     let (stdout, stderr) = output
-        .map_err(|_| "Отменено".to_owned())?
+        .map_err(|_| tr("Отменено", "Cancelled").to_owned())?
         .map_err(|error| error.to_string())?;
     if !process.is_successful() {
         let message = stderr.map_or_else(String::new, |bytes| {
             String::from_utf8_lossy(&bytes).chars().take(300).collect()
         });
-        return Err(format!("ImageMagick не смог прочитать файл. {message}"));
+        return Err(trf!(
+            "ImageMagick не смог прочитать файл. {message}",
+            "ImageMagick could not read the file. {message}"
+        ));
     }
-    let bytes: glib::Bytes = stdout.ok_or("ImageMagick ничего не вернул")?;
+    let bytes: glib::Bytes = stdout.ok_or(tr(
+        "ImageMagick ничего не вернул",
+        "ImageMagick returned nothing",
+    ))?;
     if cancel.is_cancelled() {
-        return Err("Отменено".to_owned());
+        return Err(tr("Отменено", "Cancelled").to_owned());
     }
     // Разбор большого TIFF тоже не должен подвешивать интерфейс.
     gio::spawn_blocking(move || gdk::Texture::from_bytes(&bytes))
         .await
-        .map_err(|_| "Сбой при разборе картинки".to_owned())?
+        .map_err(|_| tr("Сбой при разборе картинки", "Failed to parse the picture").to_owned())?
         .map_err(|error| error.to_string())
 }
 

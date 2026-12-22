@@ -1,7 +1,10 @@
 [package]
 name = "prismcodec"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
+description = "Video player and photo viewer based on libmpv, GTK4 and libadwaita"
+license = "Apache-2.0"
+repository = "https://github.com/jalioba/PrismCodec"
 
 [dependencies]
 adw = { version = "0.9", package = "libadwaita", features = ["v1_5"] }

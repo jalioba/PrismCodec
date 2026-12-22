@@ -5,6 +5,7 @@ mod info;
 mod input;
 mod preferences;
 
+use crate::i18n::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
@@ -67,7 +68,10 @@ impl WindowSlot {
         let (player, conf_failed) = match Player::new(&setup) {
             Ok(player) => player,
             Err(error) => {
-                eprintln!("PrismCodec: не удалось запустить mpv: {error:#}");
+                eprintln!(
+                    "PrismCodec: {}: {error:#}",
+                    tr("не удалось запустить mpv", "could not start mpv")
+                );
                 application.quit();
                 return None;
             }
@@ -82,7 +86,10 @@ impl WindowSlot {
             shell.toast(warning);
         }
         if conf_failed {
-            shell.toast("mpv.conf содержит ошибку и пропущен");
+            shell.toast(tr(
+                "mpv.conf содержит ошибку и пропущен",
+                "mpv.conf has an error and was skipped",
+            ));
         }
         self.0.replace(Some(shell.clone()));
         Some(shell)
@@ -118,17 +125,26 @@ impl Shell {
         let images = ImagePage::new();
         let controls = Controls::new(&player);
 
-        let open = gtk::Button::with_label("Открыть файл…");
+        let open = gtk::Button::with_label(tr("Открыть файл…", "Open File…"));
         open.set_action_name(Some("win.open"));
         open.set_halign(gtk::Align::Center);
         open.add_css_class("pill");
         open.add_css_class("suggested-action");
         let empty = adw::StatusPage::builder()
-            .icon_name("applications-multimedia-symbolic")
             .title("PrismCodec")
-            .description("Перетащите сюда видео или фото")
+            .description(tr(
+                "Перетащите сюда видео или фото",
+                "Drop a video or a photo here",
+            ))
             .child(&open)
             .build();
+
+        // Логотип вшит в программу: под `cargo run` иконки в системе ещё нет.
+        let logo = glib::Bytes::from_static(include_bytes!("../../LOGO.png"));
+        match gtk::gdk::Texture::from_bytes(&logo) {
+            Ok(texture) => empty.set_paintable(Some(&texture)),
+            Err(error) => eprintln!("PrismCodec: логотип: {error}"),
+        }
 
         let pages = gtk::Stack::new();
         pages.add_named(&empty, Some("empty"));
@@ -146,15 +162,19 @@ impl Shell {
         let header = adw::HeaderBar::new();
         let open_button = gtk::Button::from_icon_name("document-open-symbolic");
         open_button.set_action_name(Some("win.open"));
-        open_button.set_tooltip_text(Some("Открыть (Ctrl+O)"));
+        open_button.set_tooltip_text(Some(tr("Открыть (Ctrl+O)", "Open (Ctrl+O)")));
         header.pack_start(&open_button);
         for (icon, action, tooltip) in [
             (
                 "emblem-system-symbolic",
                 "win.preferences",
-                "Настройки (Ctrl+,)",
+                tr("Настройки (Ctrl+,)", "Settings (Ctrl+,)"),
             ),
-            ("dialog-information-symbolic", "win.info", "Информация (i)"),
+            (
+                "dialog-information-symbolic",
+                "win.info",
+                tr("Информация (i)", "Information (i)"),
+            ),
         ] {
             let button = gtk::Button::from_icon_name(icon);
             button.set_action_name(Some(action));
@@ -221,7 +241,7 @@ impl Shell {
                 }
                 PlayerEvent::Info(name, value) => shell.info.set(name, value),
                 PlayerEvent::Failed => {
-                    shell.toast("Не удалось открыть файл");
+                    shell.toast(tr("Не удалось открыть файл", "Could not open the file"));
                     shell.failed.set(true);
                 }
                 // В списке воспроизведения mpv после ошибки идёт дальше,
@@ -262,7 +282,10 @@ impl Shell {
     pub fn open(&self, file: gio::File) {
         let kind = file.query_file_type(gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE);
         if kind == gio::FileType::Directory {
-            self.toast("Папки пока не открываются");
+            self.toast(tr(
+                "Папки пока не открываются",
+                "Folders cannot be opened yet",
+            ));
             return;
         }
         let name = file.basename().unwrap_or_default();
@@ -272,7 +295,7 @@ impl Shell {
                 if self.page() == "video" {
                     self.player.command(&["sub-add", &target, "select"]);
                 } else {
-                    self.toast("Сначала откройте видео");
+                    self.toast(tr("Сначала откройте видео", "Open a video first"));
                 }
                 return;
             }
@@ -432,7 +455,7 @@ impl Shell {
             self.inhibit.set(self.application.inhibit(
                 Some(&self.window),
                 gtk::ApplicationInhibitFlags::IDLE,
-                Some("Воспроизведение видео"),
+                Some(tr("Воспроизведение видео", "Playing a video")),
             ));
         } else if !wanted && cookie != 0 {
             self.application.uninhibit(cookie);
@@ -468,7 +491,9 @@ impl Shell {
     }
 
     fn choose_file(self: &Rc<Self>) {
-        let dialog = gtk::FileDialog::builder().title("Открыть").build();
+        let dialog = gtk::FileDialog::builder()
+            .title(tr("Открыть", "Open"))
+            .build();
         if let Some(folder) = self
             .current
             .borrow()

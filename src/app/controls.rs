@@ -1,5 +1,6 @@
 //! Нижняя панель: управление видео (с меню дорожек) или фото.
 
+use crate::i18n::tr;
 use adw::prelude::*;
 use gtk::glib;
 
@@ -50,7 +51,7 @@ impl Controls {
         let play = action_button(
             "media-playback-start-symbolic",
             "win.play",
-            "Пауза (пробел)",
+            tr("Пауза (пробел)", "Pause (Space)"),
         );
         let position = gtk::Label::new(Some("0:00"));
         let duration = gtk::Label::new(Some("0:00"));
@@ -71,7 +72,10 @@ impl Controls {
 
         let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 130.0, 5.0);
         volume.set_size_request(110, -1);
-        volume.set_tooltip_text(Some("Громкость (↑/↓, m — без звука)"));
+        volume.set_tooltip_text(Some(tr(
+            "Громкость (↑/↓, m — без звука)",
+            "Volume (↑/↓, m to mute)",
+        )));
         volume.connect_change_value({
             let player = player.clone();
             move |_, _, value| {
@@ -82,7 +86,7 @@ impl Controls {
 
         let files = gtk::MenuButton::builder()
             .icon_name("view-list-symbolic")
-            .tooltip_text("Файлы в папке")
+            .tooltip_text(tr("Файлы в папке", "Files in the folder"))
             .direction(gtk::ArrowType::Up)
             .build();
         let audio = track_button(player, TrackType::Audio);
@@ -93,11 +97,16 @@ impl Controls {
             action_button(
                 "media-skip-backward-symbolic",
                 "win.previous",
-                "Предыдущий файл",
+                tr("Предыдущий файл", "Previous file"),
             )
             .upcast::<gtk::Widget>(),
             play.clone().upcast(),
-            action_button("media-skip-forward-symbolic", "win.next", "Следующий файл").upcast(),
+            action_button(
+                "media-skip-forward-symbolic",
+                "win.next",
+                tr("Следующий файл", "Next file"),
+            )
+            .upcast(),
             position.clone().upcast(),
             seek.clone().upcast(),
             duration.clone().upcast(),
@@ -108,7 +117,7 @@ impl Controls {
             action_button(
                 "view-fullscreen-symbolic",
                 "win.fullscreen",
-                "Полный экран (f)",
+                tr("Полный экран (f)", "Fullscreen (f)"),
             )
             .upcast(),
         ] {
@@ -118,21 +127,41 @@ impl Controls {
         let image = row();
         image.set_halign(gtk::Align::Center);
         for (icon, action, tooltip) in [
-            ("go-previous-symbolic", "win.previous", "Предыдущее (←)"),
-            ("go-next-symbolic", "win.next", "Следующее (→)"),
-            ("zoom-out-symbolic", "win.zoom-out", "Меньше (−)"),
-            ("zoom-fit-best-symbolic", "win.zoom-fit", "Вписать (0)"),
+            (
+                "go-previous-symbolic",
+                "win.previous",
+                tr("Предыдущее (←)", "Previous (←)"),
+            ),
+            (
+                "go-next-symbolic",
+                "win.next",
+                tr("Следующее (→)", "Next (→)"),
+            ),
+            (
+                "zoom-out-symbolic",
+                "win.zoom-out",
+                tr("Меньше (−)", "Zoom out (−)"),
+            ),
+            (
+                "zoom-fit-best-symbolic",
+                "win.zoom-fit",
+                tr("Вписать (0)", "Fit (0)"),
+            ),
             ("zoom-original-symbolic", "win.zoom-actual", "100 % (1)"),
-            ("zoom-in-symbolic", "win.zoom-in", "Больше (+)"),
+            (
+                "zoom-in-symbolic",
+                "win.zoom-in",
+                tr("Больше (+)", "Zoom in (+)"),
+            ),
             (
                 "object-rotate-right-symbolic",
                 "win.rotate",
-                "Повернуть (r)",
+                tr("Повернуть (r)", "Rotate (r)"),
             ),
             (
                 "view-fullscreen-symbolic",
                 "win.fullscreen",
-                "Полный экран (f)",
+                tr("Полный экран (f)", "Fullscreen (f)"),
             ),
         ] {
             image.append(&action_button(icon, action, tooltip));
@@ -189,8 +218,11 @@ impl Controls {
 /// поэтому всегда показывает дорожки текущего файла.
 fn track_button(player: &Player, kind: TrackType) -> gtk::MenuButton {
     let (icon, tooltip) = match kind {
-        TrackType::Audio => ("audio-x-generic-symbolic", "Аудиодорожка"),
-        TrackType::Subtitle => ("media-view-subtitles-symbolic", "Субтитры"),
+        TrackType::Audio => (
+            "audio-x-generic-symbolic",
+            tr("Аудиодорожка", "Audio track"),
+        ),
+        TrackType::Subtitle => ("media-view-subtitles-symbolic", tr("Субтитры", "Subtitles")),
     };
     let button = gtk::MenuButton::builder()
         .icon_name(icon)
@@ -213,7 +245,7 @@ fn track_popover(player: &Player, kind: TrackType) -> gtk::Popover {
 
     let tracks = player.tracks(kind);
     let mut items = vec![(
-        "Выключить".to_owned(),
+        tr("Выключить", "Off").to_owned(),
         "no".to_owned(),
         !tracks.iter().any(|track| track.selected),
     )];
@@ -228,21 +260,24 @@ fn track_popover(player: &Player, kind: TrackType) -> gtk::Popover {
     });
 
     if kind == TrackType::Subtitle {
-        let add = gtk::Button::with_label("Добавить файл субтитров…");
+        let add = gtk::Button::with_label(tr("Добавить файл субтитров…", "Add Subtitle File…"));
         add.set_action_name(Some("win.add-subtitles"));
         list.append(&add);
 
         list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        let heading = gtk::Label::new(Some("Кодировка внешних субтитров"));
+        let heading = gtk::Label::new(Some(tr(
+            "Кодировка внешних субтитров",
+            "External subtitle encoding",
+        )));
         heading.add_css_class("heading");
         list.append(&heading);
 
         let current = player.property("sub-codepage");
         let items = CODEPAGES
             .iter()
-            .map(|&(label, value)| {
+            .map(|&(ru, en, value)| {
                 let active = current.as_deref() == Some(value);
-                (label.to_owned(), value.to_owned(), active)
+                (tr(ru, en).to_owned(), value.to_owned(), active)
             })
             .collect();
         radio_list(&list, items, {

@@ -1,4 +1,5 @@
 mod app;
+mod i18n;
 mod image;
 mod media;
 mod player;
@@ -16,6 +17,15 @@ fn main() -> glib::ExitCode {
     if std::env::var_os("GSK_RENDERER").is_none() {
         // SAFETY: самое начало main, других потоков ещё нет.
         unsafe { std::env::set_var("GSK_RENDERER", "gl") };
+    }
+
+    // Язык нужен раньше всего: уже чтение настроек может выдать предупреждение.
+    let language = settings::saved_language(&settings::settings_path());
+    i18n::init(&language, &glib::language_names());
+    // Строки самих GTK и libadwaita следуют той же настройке.
+    if language != "auto" {
+        // SAFETY: самое начало main, других потоков ещё нет.
+        unsafe { std::env::set_var("LANGUAGE", &language) };
     }
 
     let application = adw::Application::builder()

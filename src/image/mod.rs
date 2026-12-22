@@ -4,6 +4,7 @@ mod external;
 mod geometry;
 mod view;
 
+use crate::i18n::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
@@ -36,7 +37,10 @@ impl ImagePage {
         let view = ImageView::default();
         let error = adw::StatusPage::builder()
             .icon_name("image-missing-symbolic")
-            .title("Не удалось открыть изображение")
+            .title(tr(
+                "Не удалось открыть изображение",
+                "Could not open the image",
+            ))
             .build();
         stack.add_named(&view, Some("view"));
         stack.add_named(&error, Some("error"));
@@ -112,9 +116,10 @@ impl ImagePage {
             return Ok(());
         }
         if let Some(format) = file.basename().as_deref().and_then(media::external) {
-            let path = file
-                .path()
-                .ok_or("Этот формат открывается только с диска")?;
+            let path = file.path().ok_or(tr(
+                "Этот формат открывается только с диска",
+                "This format can only be opened from disk",
+            ))?;
             self.stack.set_visible_child_name("loading");
             let texture = external::decode(&path, format, cancel).await?;
             if current() {
