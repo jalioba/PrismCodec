@@ -4,12 +4,16 @@ use crate::i18n::tr;
 use adw::prelude::*;
 use gtk::glib;
 
+use crate::image::ImageView;
+use crate::image::drawing::Tool;
 use crate::player::Player;
 use crate::player::tracks::TrackType;
 use crate::settings::CODEPAGES;
 
 pub struct Controls {
     pub bar: gtk::Stack,
+    /// Панель редактора фото: на время сохранения выключается.
+    pub edit: gtk::Box,
     /// Список файлов папки; содержимое задаёт окно.
     pub files: gtk::MenuButton,
     play: gtk::Button,
@@ -40,6 +44,97 @@ fn action_button(icon: &str, action: &str, tooltip: &str) -> gtk::Button {
     button
 }
 
+/// Инструменты, цвет, толщина и кнопки редактора.
+fn editor_row(view: &ImageView) -> gtk::Box {
+    let panel = row();
+    panel.set_halign(gtk::Align::Center);
+    let brush = view.brush();
+
+    let tools = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    tools.add_css_class("linked");
+    let mut group: Option<gtk::ToggleButton> = None;
+    for (tool, label) in [
+        (Tool::Pen, tr("Перо", "Pen")),
+        (Tool::Highlighter, tr("Маркер", "Marker")),
+        (Tool::Arrow, tr("Стрелка", "Arrow")),
+        (Tool::Rectangle, tr("Рамка", "Box")),
+    ] {
+        let button = gtk::ToggleButton::with_label(label);
+        button.set_group(group.as_ref());
+        button.set_active(tool == brush.tool);
+        let view = view.clone();
+        button.connect_toggled(move |button| {
+            if button.is_active() {
+                view.set_brush(|brush| brush.tool = tool);
+            }
+        });
+        tools.append(&button);
+        group.get_or_insert(button);
+    }
+    panel.append(&tools);
+
+    let color = gtk::ColorDialogButton::new(Some(gtk::ColorDialog::new()));
+    color.set_tooltip_text(Some(tr("Цвет", "Color")));
+    let [red, green, blue, alpha] = brush.color.map(|channel| channel as f32);
+    color.set_rgba(&gtk::gdk::RGBA::new(red, green, blue, alpha));
+    color.connect_rgba_notify({
+        let view = view.clone();
+        move |button| {
+            let c = button.rgba();
+            view.set_brush(|brush| {
+                brush.color = [c.red(), c.green(), c.blue(), c.alpha()].map(f64::from);
+            });
+        }
+    });
+    panel.append(&color);
+
+    let width = gtk::Scale::with_range(gtk::Orientation::Horizontal, 1.0, 40.0, 1.0);
+    width.set_value(brush.width);
+    width.set_size_request(120, -1);
+    width.set_tooltip_text(Some(tr("Толщина", "Width")));
+    width.connect_value_changed({
+        let view = view.clone();
+        move |scale| view.set_brush(|brush| brush.width = scale.value())
+    });
+    panel.append(&width);
+
+    for (icon, action, tooltip) in [
+        (
+            "edit-undo-symbolic",
+            "win.undo",
+            tr("Отменить (Ctrl+Z)", "Undo (Ctrl+Z)"),
+        ),
+        (
+            "edit-redo-symbolic",
+            "win.redo",
+            tr("Вернуть (Ctrl+Y)", "Redo (Ctrl+Y)"),
+        ),
+        (
+            "edit-clear-all-symbolic",
+            "win.edit-clear",
+            tr("Стереть всё", "Clear all"),
+        ),
+        (
+            "object-rotate-right-symbolic",
+            "win.rotate",
+            tr("Повернуть (r)", "Rotate (r)"),
+        ),
+        (
+            "document-save-as-symbolic",
+            "win.edit-save",
+            tr("Сохранить как (Ctrl+S)", "Save as (Ctrl+S)"),
+        ),
+        (
+            "object-select-symbolic",
+            "win.edit",
+            tr("Готово (Esc)", "Done (Esc)"),
+        ),
+    ] {
+        panel.append(&action_button(icon, action, tooltip));
+    }
+    panel
+}
+
 fn row() -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     row.add_css_class("toolbar");
@@ -47,7 +142,7 @@ fn row() -> gtk::Box {
 }
 
 impl Controls {
-    pub fn new(player: &Player) -> Self {
+    pub fn new(player: &Player, view: &ImageView) -> Self {
         let play = action_button(
             "media-playback-start-symbolic",
             "win.play",
@@ -126,6 +221,7 @@ impl Controls {
 
         let image = row();
         image.set_halign(gtk::Align::Center);
+        let edit = editor_row(view);
         for (icon, action, tooltip) in [
             (
                 "go-previous-symbolic",
@@ -159,6 +255,11 @@ impl Controls {
                 tr("Повернуть (r)", "Rotate (r)"),
             ),
             (
+                "document-edit-symbolic",
+                "win.edit",
+                tr("Рисовать (e)", "Draw (e)"),
+            ),
+            (
                 "view-fullscreen-symbolic",
                 "win.fullscreen",
                 tr("Полный экран (f)", "Fullscreen (f)"),
@@ -171,8 +272,11 @@ impl Controls {
         bar.add_named(&video, Some("video"));
         bar.add_named(&image, Some("image"));
 
+        bar.add_named(&edit, Some("edit"));
+
         Self {
             bar,
+            edit,
             files,
             play,
             position,

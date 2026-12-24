@@ -45,9 +45,65 @@ pub fn clamp_offset(offset: (f64, f64), shown: (f64, f64), view: (f64, f64)) -> 
     )
 }
 
+/// Как картинка лежит в окне: то же преобразование, что при отрисовке.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placement {
+    /// Где в окне центр картинки.
+    pub center: (f64, f64),
+    /// Пикселей окна на пиксель файла.
+    pub scale: f64,
+    pub quarters: u8,
+    /// Размер файла без поворота.
+    pub image: (f64, f64),
+}
+
+impl Placement {
+    /// Точка окна в пикселях файла.
+    pub fn to_image(self, point: (f64, f64)) -> (f64, f64) {
+        let (x, y) = (point.0 - self.center.0, point.1 - self.center.1);
+        // Обратный поворот: по часовой на экране — против часовой здесь.
+        let (x, y) = match self.quarters % 4 {
+            1 => (y, -x),
+            2 => (-x, -y),
+            3 => (-y, x),
+            _ => (x, y),
+        };
+        (
+            x / self.scale + self.image.0 / 2.0,
+            y / self.scale + self.image.1 / 2.0,
+        )
+    }
+
+    pub fn contains(self, point: (f64, f64)) -> bool {
+        (0.0..=self.image.0).contains(&point.0) && (0.0..=self.image.1).contains(&point.1)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn window_point_maps_back_for_every_rotation() {
+        for quarters in 0..4u8 {
+            let placement = Placement {
+                center: (320.0, 240.0),
+                scale: 0.5,
+                quarters,
+                image: (400.0, 200.0),
+            };
+            // Прямое преобразование, как в `snapshot`.
+            let (x, y) = (100.0 - 200.0, 30.0 - 100.0);
+            let angle = f64::from(quarters) * std::f64::consts::FRAC_PI_2;
+            let screen = (
+                320.0 + 0.5 * (x * angle.cos() - y * angle.sin()),
+                240.0 + 0.5 * (x * angle.sin() + y * angle.cos()),
+            );
+            let back = placement.to_image(screen);
+            assert!((back.0 - 100.0).abs() < 1e-9, "{quarters}: {back:?}");
+            assert!((back.1 - 30.0).abs() < 1e-9, "{quarters}: {back:?}");
+        }
+    }
 
     #[test]
     fn fit_shrinks_but_never_enlarges() {

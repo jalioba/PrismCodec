@@ -1,6 +1,7 @@
 //! Окно приложения: что открыть, горячие клавиши, полный экран.
 
 mod controls;
+mod editor;
 mod info;
 mod input;
 mod preferences;
@@ -116,6 +117,8 @@ pub struct Shell {
     failed: Cell<bool>,
     /// Cookie запрета засыпания экрана; 0 — запрета нет.
     inhibit: Cell<u32>,
+    /// Идёт сохранение фото: открывать другое и закрывать окно рано.
+    saving: Cell<bool>,
     /// Номер последнего таймера скрытия панелей.
     hide_timer: Cell<u64>,
 }
@@ -123,7 +126,7 @@ pub struct Shell {
 impl Shell {
     fn build(application: &adw::Application, player: Player, store: Rc<Store>) -> Rc<Self> {
         let images = ImagePage::new();
-        let controls = Controls::new(&player);
+        let controls = Controls::new(&player, images.view());
 
         let open = gtk::Button::with_label(tr("Открыть файл…", "Open File…"));
         open.set_action_name(Some("win.open"));
@@ -212,6 +215,7 @@ impl Shell {
             current: RefCell::default(),
             paused: Cell::new(false),
             failed: Cell::new(false),
+            saving: Cell::new(false),
             inhibit: Cell::new(0),
             hide_timer: Cell::new(0),
         });
@@ -279,7 +283,7 @@ impl Shell {
         self.toasts.add_toast(adw::Toast::new(text));
     }
 
-    pub fn open(&self, file: gio::File) {
+    pub fn open(self: &Rc<Self>, file: gio::File) {
         let kind = file.query_file_type(gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE);
         if kind == gio::FileType::Directory {
             self.toast(tr(
@@ -290,6 +294,13 @@ impl Shell {
         }
         let name = file.basename().unwrap_or_default();
         let target = mpv::target(file.path().as_deref(), &file.uri());
+        if media::kind_of(&name) != Kind::Subtitle {
+            let next = file.clone();
+            if self.guard(move |shell| shell.open(next.clone())) {
+                return;
+            }
+            self.images.view().end_edit();
+        }
         match media::kind_of(&name) {
             Kind::Subtitle => {
                 if self.page() == "video" {
@@ -482,6 +493,7 @@ impl Shell {
             if shell.hide_timer.get() == number
                 && shell.window.is_fullscreen()
                 && !shell.controls.menu_open()
+                && !shell.editing()
                 && shell.window.visible_dialog().is_none()
                 && shell.page() != "empty"
             {

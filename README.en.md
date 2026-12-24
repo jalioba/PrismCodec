@@ -40,6 +40,17 @@ The project is in development. It is tested on Arch Linux with Wayland (niri com
 - Camera RAW (CR2, CR3, NEF, ARW, DNG, RAF and others), PSD, XCF and several more formats through ImageMagick in an isolated sandbox
 - Zoom, pan, rotate, animation
 
+### Photo editor
+
+- Pen, marker, arrow and box, with any color and width
+- Undo and redo, rotation
+- Saving to PNG, JPEG or WebP; by default next to the original, as `name-edited`
+- The application asks about unsaved changes before opening another file or closing
+
+Draw with the left mouse button. Move a zoomed photo with the middle button or while holding `Ctrl`.
+
+A saved copy has no EXIF (date taken and location), its color depth is 8 bit, and only the current frame of an animation is saved.
+
 ### Settings
 
 - Decoding: hardware acceleration mode, threads, deinterlacing
@@ -163,6 +174,16 @@ In photos:
 | `0` | Fit to window |
 | `1` | Actual size |
 | `R` | Rotate |
+| `E` | Draw on the photo |
+
+In the editor:
+
+| Key | Action |
+|---|---|
+| `Ctrl+Z` | Undo |
+| `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
+| `Ctrl+S` | Save as |
+| `Esc` | Finish editing |
 
 ## Application files
 

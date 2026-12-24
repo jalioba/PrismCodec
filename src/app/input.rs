@@ -28,6 +28,17 @@ const ACTIONS: &[Action] = &[
     ("rotate", |s| s.images.view().rotate()),
     ("preferences", |s| s.show_preferences()),
     ("info", |s| s.toggle_info()),
+    ("edit", |s| s.toggle_edit()),
+    ("edit-save", |s| s.save_as(None)),
+    ("undo", |s| {
+        s.images.view().change_drawing(|drawing| drawing.undo())
+    }),
+    ("redo", |s| {
+        s.images.view().change_drawing(|drawing| drawing.redo())
+    }),
+    ("edit-clear", |s| {
+        s.images.view().change_drawing(|drawing| drawing.clear())
+    }),
 ];
 
 pub fn connect(shell: &Rc<Shell>) {
@@ -66,7 +77,14 @@ pub fn connect(shell: &Rc<Shell>) {
     let player = shell.player.clone();
     let images = shell.images.clone();
     let store = shell.store.clone();
+    let shell_ref = Rc::downgrade(shell);
     shell.window.connect_close_request(move |_| {
+        // До остановки плеера и декодера: пользователь может передумать.
+        if let Some(shell) = shell_ref.upgrade()
+            && shell.guard(|shell| shell.window.close())
+        {
+            return glib::Propagation::Stop;
+        }
         store.flush();
         // Останавливает и идущее декодирование отдельным процессом.
         images.clear();
@@ -97,6 +115,20 @@ fn keys(shell: &Rc<Shell>) {
         }
         let key = key.to_lower();
         if modifiers.contains(gdk::ModifierType::CONTROL_MASK) {
+            if shell.editing() {
+                let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
+                let action = match key {
+                    Key::z | Key::Cyrillic_ya if shift => Some("redo"),
+                    Key::z | Key::Cyrillic_ya => Some("undo"),
+                    Key::y | Key::Cyrillic_en => Some("redo"),
+                    Key::s | Key::Cyrillic_yeru => Some("edit-save"),
+                    _ => None,
+                };
+                if let Some(action) = action {
+                    ActionGroupExt::activate_action(&shell.window, action, None);
+                    return glib::Propagation::Stop;
+                }
+            }
             // Cyrillic_shcha — та же клавиша, что «o», в русской раскладке.
             if matches!(key, Key::o | Key::Cyrillic_shcha) {
                 shell.choose_file();
@@ -124,6 +156,18 @@ fn keys(shell: &Rc<Shell>) {
 fn press(shell: &Rc<Shell>, key: Key) -> bool {
     let player = &shell.player;
     let image = shell.images.view();
+    if shell.editing() {
+        match key {
+            Key::Escape if shell.window.is_fullscreen() => {}
+            Key::Escape => {
+                shell.done_editing();
+                return true;
+            }
+            // Стрелки и пробел нужны ползунку толщины и кнопкам панели.
+            Key::Left | Key::Right | Key::Up | Key::Down | Key::space => return false,
+            _ => {}
+        }
+    }
     match (shell.page().as_str(), key) {
         (_, Key::f | Key::Cyrillic_a) => {
             shell.window.set_fullscreened(!shell.window.is_fullscreen());
@@ -141,6 +185,7 @@ fn press(shell: &Rc<Shell>, key: Key) -> bool {
         ("video", Key::Down) => player.command(&["add", "volume", "-5"]),
         ("video", Key::m | Key::Cyrillic_softsign) => player.command(&["cycle", "mute"]),
 
+        ("image", Key::e | Key::Cyrillic_u) => shell.toggle_edit(),
         ("image", Key::Left) => shell.step(-1),
         ("image", Key::Right | Key::space) => shell.step(1),
         ("image", Key::plus | Key::equal | Key::KP_Add) => image.zoom_by(1.25),
@@ -176,6 +221,8 @@ fn mouse(shell: &Rc<Shell>) {
         if let Some(shell) = shell_ref.upgrade()
             && presses == 2
             && shell.page() != "empty"
+            // Две точки подряд в редакторе — не двойной щелчок.
+            && !shell.editing()
         {
             shell.window.set_fullscreened(!shell.window.is_fullscreen());
         }

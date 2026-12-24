@@ -1,5 +1,7 @@
 //! Просмотр фото и анимаций. Декодирует glycin в отдельном процессе.
 
+pub mod drawing;
+mod export;
 mod external;
 mod geometry;
 mod view;
@@ -14,6 +16,7 @@ use gtk::{gio, glib};
 
 use crate::media;
 
+pub use export::{Format, save, suggested_name};
 pub use view::ImageView;
 
 /// GIF часто указывают задержку 0; браузеры в этом случае берут около 100 мс.
@@ -68,6 +71,17 @@ impl ImagePage {
 
     pub fn view(&self) -> &ImageView {
         &self.view
+    }
+
+    /// Показана ли картинка, поверх которой можно рисовать.
+    pub fn editable(&self) -> bool {
+        self.view.has_picture() && self.stack.visible_child_name().as_deref() == Some("view")
+    }
+
+    /// Останавливает анимацию на текущем кадре: под рисунком он не должен
+    /// меняться.
+    pub fn freeze(&self) {
+        self.generation.set(self.generation.get() + 1);
     }
 
     /// Останавливает анимацию и освобождает картинку.
